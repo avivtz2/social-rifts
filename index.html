@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>הבורר הלאומי - פתרון שסעים בחברה הישראלית</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Heebo', 'sans-serif'] },
+                    colors: {
+                        primary: '#1e3a8a', secondary: '#d97706',
+                        surface: '#f8fafc', success: '#10b981',
+                        error: '#ef4444', warning: '#f59e0b'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        body { background-color: #e2e8f0; -webkit-tap-highlight-color: transparent; color: #334155; }
+        .view-section { display: none; animation: fadeIn 0.4s ease-in-out forwards; }
+        .view-section.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .map-line { position: absolute; top: 24px; bottom: 24px; right: 23px; width: 4px; background-color: #cbd5e1; z-index: 0; }
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details[open] summary ~ * { animation: slideDown 0.3s ease-in-out; }
+        @keyframes slideDown { 0% { opacity: 0; transform: translateY(-5px); } 100% { opacity: 1; transform: translateY(0); } }
+        .lock-container { transition: all 0.3s ease; }
+        .lock-container.disabled { opacity: 0.5; pointer-events: none; filter: grayscale(80%); }
+        .cert-bg { background-color: #ffffff; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 20px 20px; }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex justify-center">
+
+    <div id="app" class="w-full max-w-md bg-surface min-h-screen relative shadow-2xl overflow-hidden flex flex-col border-x border-slate-300">
+        
+        <!-- VIEW 0: WELCOME & REGISTRATION -->
+        <section id="view-welcome" class="view-section active flex-col h-screen overflow-y-auto bg-primary text-white p-6 justify-center">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-white text-primary rounded-full flex items-center justify-center text-4xl mx-auto mb-4 shadow-lg">⚖️</div>
+                <h1 class="text-3xl font-bold mb-2">הבורר הלאומי</h1>
+                <p class="text-blue-200">הממשלה מינתה אותך לפתור סכסוכים ציבוריים שהגיעו למבוי סתום.</p>
+            </div>
+            <div class="bg-white text-slate-800 p-6 rounded-xl shadow-xl">
+                <h2 class="font-bold text-lg mb-4 text-center">הזנת נתוני בורר</h2>
+                <div class="mb-4">
+                    <label class="block text-sm font-semibold mb-1">שם מלא:</label>
+                    <input type="text" id="user-name" class="w-full border border-slate-300 rounded p-3 focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" placeholder="הקלד/י שם כאן...">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold mb-2">פנייה מועדפת (מגדר):</label>
+                    <div class="flex gap-4">
+                        <label class="flex-1 border border-slate-300 rounded p-3 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50">
+                            <input type="radio" name="gender" value="M" checked class="accent-secondary"> <span>זכר</span>
+                        </label>
+                        <label class="flex-1 border border-slate-300 rounded p-3 flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50">
+                            <input type="radio" name="gender" value="F" class="accent-secondary"> <span>נקבה</span>
+                        </label>
+                    </div>
+                </div>
+                <button onclick="startGame()" class="w-full bg-secondary hover:bg-amber-500 text-white font-bold py-3 px-4 rounded shadow transition">
+                    קבלת המינוי ויציאה לדרך
+                </button>
+            </div>
+        </section>
+
+        <!-- VIEW 1: MAP -->
+        <section id="view-map" class="view-section flex-col h-screen overflow-y-auto">
+            <header class="bg-primary text-white p-6 shadow-md rounded-b-3xl relative z-10 text-center">
+                <h1 class="text-2xl font-bold mb-1">לשכת הבורר</h1>
+                <p class="text-blue-200 text-sm dynamic-text" data-text-m="שלום הבורר [NAME]. לפניך 5 תיקי סכסוכים." data-text-f="שלום הבוררת [NAME]. לפניך 5 תיקי סכסוכים."></p>
+            </header>
+            <div class="p-6 relative">
+                <div class="map-line"></div>
+                <div class="space-y-6 relative z-10" id="map-container">
+                    <!-- Map Nodes Injected Here -->
+                </div>
+                <button id="btn-finish-all" onclick="showView('view-certificate')" class="mt-8 bg-primary hover:bg-blue-800 text-white font-bold py-3 px-4 rounded w-full transition shadow-lg hidden relative z-10">
+                    סיום הפעילות וקבלת תעודה 🏆
+                </button>
+            </div>
+        </section>
+
+        <!-- VIEW 2: DYNAMIC ROOM -->
+        <section id="view-room" class="view-section flex-col h-screen overflow-hidden bg-slate-100">
+            <!-- Room Content Injected Here -->
+        </section>
+
+        <!-- VIEW 3: CERTIFICATE -->
+        <section id="view-certificate" class="view-section flex-col h-screen overflow-y-auto bg-slate-800 p-4 justify-center items-center">
+            <div id="certificate-node" class="cert-bg w-full max-w-sm p-5 rounded-lg shadow-2xl text-center border-8 border-primary relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-16 h-16 bg-secondary transform -translate-x-8 -translate-y-8 rotate-45"></div>
+                <div class="absolute bottom-0 right-0 w-16 h-16 bg-secondary transform translate-x-8 translate-y-8 rotate-45"></div>
+                <div class="text-4xl mb-1">🏅</div>
+                <h1 class="text-2xl font-bold text-primary mb-1">תעודת בורר מוסמך</h1>
+                <h2 class="text-xs text-slate-500 mb-4">ממשלת ישראל מודה לך על שירותך</h2>
+                <p class="text-sm mb-1 dynamic-text" data-text-m="תעודה זו מוענקת לבורר:" data-text-f="תעודה זו מוענקת לבוררת:"></p>
+                <p id="cert-name" class="text-xl font-bold text-secondary mb-4 border-b-2 border-slate-300 inline-block pb-1 min-w-[200px]"></p>
+                <div class="bg-slate-100 rounded p-3 mb-3 text-right border border-slate-200">
+                    <h3 class="font-bold text-slate-700 text-sm mb-2 border-b border-slate-300 pb-1">סיכום ביצועים:</h3>
+                    <ul class="text-sm space-y-1 font-medium" id="cert-stats"></ul>
+                </div>
+                <p id="cert-final-grade" class="font-bold text-lg text-primary"></p>
+            </div>
+            <button onclick="downloadCert()" class="mt-6 bg-white text-primary font-bold py-3 px-6 rounded-full shadow-lg hover:bg-slate-100 transition flex items-center gap-2">
+                <span>📥</span> הורד תעודה לתמונה
+            </button>
+            <p class="text-slate-400 text-xs mt-2 text-center">ניתן לשלוח את התמונה למורה</p>
+        </section>
+
+    </div>
+
+    <script>
+        // --- DATA STRUCTURE FOR 5 ROOMS ---
+        const roomsData = [
+            {
+                id: 1, title: 'השסע הלאומי',
+                desc: 'סכסוך בין יהודים לערבים על הקצאת משרות.',
+                info: `
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ הגדרה</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed">השסע המרכזי והעמוק ביותר בחברה הישראלית, המפריד בין הרוב היהודי למיעוט הערבי (כ-20% מהאזרחים). קו שסע זה סובב סביב שאלת זהותה ואופיה של מדינת ישראל.</div>
+                    </details>
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ גורמים וביטויים</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li><strong>הסכסוך היהודי-ערבי:</strong> מאבק על השליטה בארץ ישראל.</li>
+                            <li><strong>זהות המדינה:</strong> הגדרת ישראל כמדינה יהודית יוצרת מתח מול מיעוט המבקש שוויון לאומי מלא.</li>
+                            <li><strong>ביטויים פוליטיים וחברתיים:</strong> תחושת קיפוח, גילויים של עוינות וגזענות, ומחלוקת על חלוקת משאבים וקרקעות.</li>
+                            <li><strong>אי-שוויון כלכלי:</strong> פערים בתעסוקה והכנסה, <strong>אפליה</strong> בקבלה לעבודה ו"תקרת זכוכית".</li>
+                        </ul></div>
+                    </details>
+                    <details class="bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ דרכי התמודדות</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li><strong>בחקיקה:</strong> הבטחת <strong>שוויון</strong> בחוק (למשל: חוק שוויון הזדמנויות בעבודה).</li>
+                            <li><strong>העדפה מתקנת:</strong> מדיניות שנועדה לתקן עיוותים היסטוריים ולקדם קבוצות שקופחו, למשל שריון משרות במגזר הציבורי.</li>
+                            <li><strong>סובלנות והכרה:</strong> פעילות אזרחית לקידום <strong>זכויות מיעוטים</strong> וחיים משותפים מתוך <strong>סובלנות</strong> והיכרות.</li>
+                        </ul></div>
+                    </details>
+                `,
+                scenario: `חברה ממשלתית מפרסמת מכרז למשרת ניהול. בבירור מתברר כי מועמדים פוטנציאליים מהמגזר הערבי סברו מראש כי "בלאו הכי יקבלו מועמד יהודי, ואין טעם לנסות". בתגובה, מחליטה ההנהלה לפרסם מכרז ייעודי אליו יכולים לגשת אך ורק אקדמאים מהמגזר הערבי. יהודים שרצו לגשת למכרז עתרו בטענה שמדובר באפליה פסולה.`,
+                q1: {
+                    text: 'איזו מדרכי הביטוי של השסע הלאומי (מהסיכום) באה לידי ביטוי בתחושת המועמדים הערבים?',
+                    options: ['סוגיית הקרקעות והמצוקה התכנונית', 'אי שוויון בתחומים כלכליים-חברתיים', 'תחום פוליטי - אי השתתפות', 'זהותה של המדינה כיהודית'],
+                    correct: 1, hint: 'התחושה קשורה לסיכוי להתקבל לעבודה ולשכר.'
+                },
+                q2: {
+                    text: 'איזה משפט באירוע מבטא את תחושת הקיפוח וחוסר האמון של המועמדים? (העתק/י והדבק/י)',
+                    target: 'בלאוהכייקבלומועמדיהודיואיןטעםלנסות', hint: 'חפשו את הטענה שמסבירה למה הם לא ניגשו למכרז.'
+                },
+                q3: {
+                    text: 'איזה מושג (2 מילים) בדרכי ההתמודדות מתאר החלטה לשריין מקומות במטרה לתקן אפליה היסטורית כלפי קבוצה מקופחת?',
+                    target: 'העדפה מתקנת', hint: 'המושג מתחיל במילה "העדפה".'
+                }
+            },
+            {
+                id: 2, title: 'השסע הדתי-חילוני',
+                desc: 'ויכוח ציבורי על תחבורה בשבת בעיר.',
+                info: `
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ הגדרה</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed">מחלוקת על אופייה של המדינה - מהי מידת ההשפעה הראויה של הדת היהודית על המרחב הציבורי, חיי הפרט והמדינה.</div>
+                    </details>
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ נושאי המחלוקת</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li><strong>חקיקה דתית:</strong> חוקים המבוססים על ההלכה (כגון נישואין וגירושין ברבנות). הציבור החילוני רואה בכך פעמים רבות כפייה ופגיעה ב<strong>חופש מדת</strong>.</li>
+                            <li><strong>צביון השבת:</strong> האם להתיר תחבורה ציבורית ופתיחת מסחר ובילוי.</li>
+                            <li><strong>גיוס לצה"ל:</strong> פטור לתלמידי ישיבות ("תורתם אומנותם") מול הדרישה לשוויון ולמילוי <strong>חובות אדם ואזרח</strong>.</li>
+                        </ul></div>
+                    </details>
+                    <details class="bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ דרכי התמודדות</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li><strong>הסדר הסטטוס קוו:</strong> הסכם היסטורי שנועד להקפיא את המצב הקיים בנושאי דת ומדינה כדי למנוע קרע.</li>
+                            <li><strong>אוטונומיה לחינוך:</strong> מערכות חינוך נפרדות המאפשרות שמירה על ייחודיות.</li>
+                            <li><strong>פלורליזם:</strong> הידברות, אמנות חברתיות והכרה בזכותן של קבוצות שונות לחיות על פי אמונתן.</li>
+                        </ul></div>
+                    </details>
+                `,
+                scenario: `במועצת עירייה התעורר ויכוח סוער. ראש העיר (חילוני) החליט לאפשר הפעלת תחבורה ציבורית בשבת "כדי לאפשר נגישות לאוכלוסיות מוחלשות ולממש את חופש התנועה". נציגי המפלגות הדתיות מוחים ודורשים לבטל את ההחלטה מיד. לטענתם השבת היא סמל לאומי דתי וקדוש ויש לשמור עליה במרחב הציבורי, תוך איום בפירוק הקואליציה.`,
+                q1: {
+                    text: 'איזה נושא מרכזי בשסע הדתי-חילוני עומד במוקד הסכסוך בעירייה על פי תיק המידע?',
+                    options: ['סוגיית מיהו יהודי', 'צביונה של השבת', 'גיוס בחורי ישיבות', 'שילוב חקיקה דתית בבתי דין'],
+                    correct: 1, hint: 'הוויכוח נוגע לאופי של יום המנוחה השבועי בפרהסיה.'
+                },
+                q2: {
+                    text: 'איזה משפט מתוך האירוע מציג את ההצדקה של ראש העיר להחלטתו? (העתק/י והדבק/י)',
+                    target: 'כדילאפשרנגישותלאוכלוסיותמוחלשותולממשאתחופשהתנועה', hint: 'חפשו את הנימוק של ראש העיר (בתוך המרכאות).'
+                },
+                q3: {
+                    text: 'איזה הסדר היסטורי (2 או 3 מילים מתוך דרכי התמודדות) נועד להימנע מהכרעות חד-צדדיות ו"להקפיא" את המצב הקיים בנושאי דת?',
+                    target: 'סטטוס קוו', hint: 'המושג מורכב ממילים לועזיות שמשמעותן "המצב הקיים". (הסדר ה...)'
+                }
+            },
+            {
+                id: 3, title: 'השסע האידיאולוגי-מדיני',
+                desc: 'עימות סביב פינוי יישובים וחסימת כבישים.',
+                info: `
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ הגדרה</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed">השסע בין מחנה ה"ימין" ל"שמאל" בישראל, הנסוב סביב שאלות של חוץ וביטחון, גבולות המדינה והסכסוך הישראלי-פלסטיני.</div>
+                    </details>
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ עמדות הקבוצות</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li><strong>שמאל (יונים):</strong> תומכים בפשרות טריטוריאליות, פינוי יישובים והקמת מדינה פלסטינית לצורך סיום הסכסוך ושמירה על רוב יהודי דמוקרטי.</li>
+                            <li><strong>ימין (ניצים):</strong> מתנגדים לויתורים על שטחים מנימוקים היסטוריים-לאומיים, מוסריים, דתיים (אדמות מולדת), וביטחוניים (עומק אסטרטגי).</li>
+                        </ul></div>
+                    </details>
+                    <details class="bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ התמודדות ועקרונות דמוקרטיים</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li>שמירה על <strong>חופש הביטוי</strong> וזכות המחאה של כל אזרח - אך ורק בדרכים חוקיות.</li>
+                            <li>שמירה על <strong>שלטון החוק</strong> - הימנעות מאלימות וסרבנות אידיאולוגית המסכנות את היציבות הדמוקרטית.</li>
+                            <li>קבלת עקרון <strong>הכרעת הרוב</strong> - החלטות שמתקבלות בצורה תקינה בפרלמנט מחייבות גם את המיעוט המתנגד.</li>
+                        </ul></div>
+                    </details>
+                `,
+                scenario: `לאחר שהכנסת אישרה בהצבעה חוק לפינוי מספר יישובים, קבוצת אזרחים החליטה לחסום צמתים מרכזיים ולהתעמת עם המשטרה. המפגינים טוענים כי זוהי "זכותם הדמוקרטית למחות נגד החלטה שפוגעת באדמות המולדת". מנגד, הממשלה דורשת מהמשטרה לפנות אותם בכוח ולבצע את הפינוי שאושר.`,
+                q1: {
+                    text: 'על פי תיק המידע, מהו אחד הנימוקים של אנשי הימין להתנגדות לפשרות טריטוריאליות?',
+                    options: ['רצון להקים מדינה פלסטינית', 'תמיכה בפינוי יישובים מרצון', 'נימוקים אידיאולוגיים, מוסריים, ביטחוניים או דתיים', 'עידוד הידברות בלבד'],
+                    correct: 2, hint: 'עיינו בחלק המסביר את "עמדת הימין".'
+                },
+                q2: {
+                    text: 'איזה משפט באירוע מציג את ההצדקה של המפגינים לפעולתם? (העתק/י והדבק/י)',
+                    target: 'זכותםהדמוקרטיתלמחותנגדהחלטהשפוגעתבאדמותהמולדת', hint: 'חפשו את הטענה של המפגינים (מה הם חושבים שמותר להם לעשות).'
+                },
+                q3: {
+                    text: 'איזה עקרון דמוקרטי (2 מילים) בדרכי ההתמודדות קובע שהחלטות שהתקבלו בהצבעה בפרלמנט מחייבות את כולם?',
+                    target: 'הכרעת הרוב', hint: 'המושג מסתיים במילה "הרוב".'
+                }
+            },
+            {
+                id: 4, title: 'השסע הכלכלי-חברתי',
+                desc: 'שביתה נגד קיצוץ קצבאות והורדת מס לחברות.',
+                info: `
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ הגדרה</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed">פערים בין שכבות סוציו-אקונומיות (עשירים ועניים, מרכז מול פריפריה). השסע ממוקד במאבק על אופן חלוקת משאבי המדינה.</div>
+                    </details>
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ הגישות הכלכליות-חברתיות</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li><strong>גישה ליברלית (קפיטליסטית):</strong> מעמידה במרכז את חירות הפרט. תומכת בשוק חופשי, מינימום התערבות ממשלתית והפחתת מיסים לעשירים כדי לעודד השקעות, תחרות וצמיחה.</li>
+                            <li><strong>גישה סוציאל-דמוקרטית:</strong> מעמידה במרכז שוויון ההזדמנויות. תומכת במעורבות ממשלתית נרחבת, הגדלת מיסוי וחלוקת קצבאות לצמצום פערים וסיוע לחלשים.</li>
+                        </ul></div>
+                    </details>
+                    <details class="bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ התמודדות: מדינת רווחה</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li>ישראל מוגדרת כ<strong>מדינת רווחה</strong> המעניקה <strong>זכויות חברתיות</strong> לאזרחיה (כגון שירותי בריאות, חינוך וקצבאות ביטוח לאומי).</li>
+                            <li>הויכוח המתמיד הוא על אופי מדינת הרווחה והיקף רשת הביטחון שתסופק.</li>
+                        </ul></div>
+                    </details>
+                `,
+                scenario: `שר האוצר מקדם הצעת תקציב חדשה הכוללת קיצוץ חד בקצבאות הרווחה ובהטבות לחולים. במקביל, הוא מציע להפחית את מס החברות לעשירים כדי לעודד משקיעים זרים. ארגוני העובדים פתחו בשביתה כללית במחאה על הפגיעה בחלשים, ו"דורשים להגדיל את המיסים על העשירים כדי לממן את הקצבאות".`,
+                q1: {
+                    text: 'מהו מוקד המחלוקת בשסע הכלכלי-חברתי על פי תיק המידע?',
+                    options: ['אופן חלוקת משאבי המדינה', 'עתיד יהודה ושומרון', 'גיוס לצה"ל', 'צביונה של השבת'],
+                    correct: 0, hint: 'הוויכוח נוגע לשאלה מה עושים עם כספי המדינה (מיסוי ותקציבים).'
+                },
+                q2: {
+                    text: 'איזה משפט באירוע מתאר את דרישת ארגוני העובדים מהממשלה? (העתק/י והדבק/י)',
+                    target: 'דורשיםלהגדילאתהמיסיםעלהעשיריםכדילממןאתהקצבאות', hint: 'חפשו את דרישת המוחים (הטקסט שבמרכאות).'
+                },
+                q3: {
+                    text: 'גישת שר האוצר הדוגלת בהפחתת מיסים לעידוד השוק והקטנת התערבות הממשלה - איזו גישה היא מייצגת? (2 מילים)',
+                    target: 'גישה ליברלית', hint: 'המושג מתחיל במילה "גישה" ונגזר מהמילה הלועזית "ליברל" (חירות).'
+                }
+            },
+            {
+                id: 5, title: 'השסע העדתי',
+                desc: 'תלונות על תוכנית לימודים מפלה ומנכרת.',
+                info: `
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ הגדרה</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed">שסע חברתי-תרבותי היסטורי בין יוצאי אירופה-אמריקה לבין יוצאי ארצות האסלאם, ובהמשך גם כלפי קבוצות עולים מבריה"מ ומאתיופיה.</div>
+                    </details>
+                    <details class="mb-2 bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ גורמים ודרכי ביטוי</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li>אפליה בשנות המדינה הראשונות וניתוב עולים מארצות האסלאם לישובי <strong>פריפריה</strong> ומעברות.</li>
+                            <li>ביטויים כיום: קיימים עדיין פערים בייצוג במוסדות השכלה גבוהה, בתקשורת, במערכת המשפט ובמשרות בכירות.</li>
+                        </ul></div>
+                    </details>
+                    <details class="bg-slate-50 rounded border border-slate-200">
+                        <summary class="p-2 font-semibold cursor-pointer text-slate-800 bg-slate-100/50">▼ יעדי פתרון</summary>
+                        <div class="p-2 border-t border-slate-200 bg-white text-xs leading-relaxed"><ul class="list-disc pr-4 space-y-1">
+                            <li>קידום <strong>שוויון הזדמנויות</strong> בחינוך ותעסוקה וצמצום פערים באמצעות השקעת משאבים.</li>
+                            <li>מעבר מתפיסת "כור היתוך" למדיניות של <strong>רב תרבותיות</strong>: מתן כבוד, ביטוי והכרה למורשות של כלל העדות בישראל.</li>
+                            <li>טיפוח <strong>הסכמיות</strong> חברתית ולכידות למרות השונות התרבותית.</li>
+                        </ul></div>
+                    </details>
+                `,
+                scenario: `קבוצת הורים לעולים חדשים וליוצאי פריפריה עותרת נגד משרד החינוך. לטענתם: "ספרי ההיסטוריה מתמקדים באופן מוחלט רק במורשת אחת. ילדינו אינם לומדים על המורשת שלהם, דבר היוצר אצלם תחושת נחיתות וניכור". ההורים דורשים תוכנית שנותנת מקום שווה לכל התרבויות בישראל.`,
+                q1: {
+                    text: 'על פי תיק המידע, היכן התבטא במיוחד השסע העדתי היסטורית (וכיום)?',
+                    options: ['בחלוקת קרקעות בצפון הארץ', 'בייצוג חסר במוסדות להשכלה גבוהה, משרות בכירות ותקשורת', 'בחקיקה בנושאי אישות (גירושין)', 'בדפוסי ההצבעה למפלגות ערביות'],
+                    correct: 1, hint: 'חפשו בסעיף המסביר את "דרכי ביטוי".'
+                },
+                q2: {
+                    text: 'איזה משפט באירוע מתאר את ההשפעה הפסיכולוגית השלילית של ספרי הלימוד על התלמידים? (העתק/י והדבק/י)',
+                    target: 'דברהיוצראצלםתחושתנחיתותוניכור', hint: 'חפשו את המשפט בתוך הציטוט שמסביר אילו תחושות נוצרות אצל הילדים.'
+                },
+                q3: {
+                    text: 'הורי התלמידים דורשים ייצוג למורשת שלהם. איזו גישה חברתית (מתוך יעדי הפתרון, 2 מילים) מעניקה כבוד וביטוי למגוון התרבויות במדינה?',
+                    target: 'רב תרבותיות', hint: 'המושג מורכב משתי מילים הקשורות לריבוי תרבויות.'
+                }
+            }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        const state = {
+            name: '', gender: 'M',
+            currentRoom: null,
+            progress: {}
+        };
+
+        // Initialize progress state
+        roomsData.forEach((r, idx) => {
+            state.progress[r.id] = {
+                locked: idx !== 0,
+                completed: false,
+                score: 0,
+                q1: { attempts: 3, passed: false, done: false },
+                q2: { attempts: 3, passed: false, done: false },
+                q3: { attempts: 3, passed: false, done: false }
+            };
+        });
+
+        // --- NAVIGATION ---
+        function showView(viewId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        function startGame() {
+            const nameInput = document.getElementById('user-name').value.trim();
+            if(!nameInput) { alert('אנא הזן/י שם כדי להתחיל.'); return; }
+            state.name = nameInput;
+            state.gender = document.querySelector('input[name="gender"]:checked').value;
+            
+            document.querySelectorAll('.dynamic-text').forEach(el => {
+                let text = state.gender === 'F' ? el.getAttribute('data-text-f') : el.getAttribute('data-text-m');
+                el.textContent = text.replace('[NAME]', state.name);
+            });
+            document.getElementById('cert-name').textContent = state.name;
+            
+            renderMap();
+            showView('view-map');
+        }
+
+        // --- MAP RENDERING ---
+        function renderMap() {
+            const container = document.getElementById('map-container');
+            container.innerHTML = '';
+            let allCompleted = true;
+
+            roomsData.forEach((room, index) => {
+                const prog = state.progress[room.id];
+                if (!prog.completed) allCompleted = false;
+
+                let iconClass = prog.locked ? 'bg-slate-300 text-slate-600' : 
+                               (prog.completed ? (prog.score === 3 ? 'bg-success text-white' : 'bg-warning text-white') : 'bg-secondary text-white');
+                let iconContent = prog.locked ? '🔒' : room.id;
+                let opacityClass = prog.locked ? 'opacity-60' : 'opacity-100';
+
+                let statusHTML = '';
+                if (prog.completed) {
+                    let color = prog.score === 3 ? 'text-success' : (prog.score > 0 ? 'text-warning' : 'text-error');
+                    let text = prog.score === 3 ? 'הכרעה מושלמת' : 'הכרעה חלקית';
+                    statusHTML = `<div class="text-xs font-bold mb-2 ${color}">${text} (${prog.score}/3)</div>`;
+                }
+
+                let btnHTML = '';
+                if (!prog.locked) {
+                    let btnText = prog.completed ? 'צפה בתיק' : 'פתח תיק להכרעה';
+                    let btnColor = prog.completed ? 'bg-slate-500 hover:bg-slate-600' : 'bg-secondary hover:bg-amber-500';
+                    btnHTML = `<button onclick="enterRoom(${room.id})" class="${btnColor} text-white text-sm font-semibold py-2 px-4 rounded w-full transition">${btnText}</button>`;
+                } else {
+                    btnHTML = `<p class="text-sm text-slate-500">ננעל. יש להכריע בתיק הקודם.</p>`;
+                }
+
+                const html = `
+                    <div class="flex items-start gap-4 ${opacityClass} transition-all duration-500">
+                        <div class="w-12 h-12 rounded-full ${iconClass} flex items-center justify-center font-bold shadow-lg border-4 border-white flex-shrink-0 z-10">
+                            ${iconContent}
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow border border-slate-200 flex-grow relative z-10">
+                            <h3 class="font-bold text-lg text-slate-800">תיק מס' ${room.id}: ${room.title}</h3>
+                            <p class="text-sm text-slate-500 mb-3">${room.desc}</p>
+                            ${statusHTML}
+                            ${btnHTML}
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+
+            if(allCompleted) {
+                document.getElementById('btn-finish-all').classList.remove('hidden');
+            }
+        }
+
+        // --- ROOM RENDERING ---
+        function enterRoom(roomId) {
+            state.currentRoom = roomId;
+            const room = roomsData.find(r => r.id === roomId);
+            const prog = state.progress[roomId];
+            const isF = state.gender === 'F';
+            
+            const q1AttemptsText = prog.q1.done ? (prog.q1.passed ? '✓ הושלם' : 'ננעל') : `${prog.q1.attempts} נסיונות`;
+            const q2AttemptsText = prog.q2.done ? (prog.q2.passed ? '✓ הושלם' : 'ננעל') : `${prog.q2.attempts} נסיונות`;
+            const q3AttemptsText = prog.q3.done ? (prog.q3.passed ? '✓ הושלם' : 'ננעל') : `${prog.q3.attempts} נסיונות`;
+
+            let q1OptionsHTML = room.q1.options.map((opt, idx) => `
+                <label class="flex items-center gap-3 p-3 rounded border border-slate-200 cursor-pointer hover:bg-slate-50">
+                    <input type="radio" name="q1" value="${idx}" class="accent-secondary" ${prog.q1.done ? 'disabled' : ''}>
+                    <span>${opt}</span>
+                </label>
+            `).join('');
+
+            const html = `
+                <header class="bg-primary text-white border-b border-blue-800 p-4 flex justify-between items-center z-50 shadow-md flex-shrink-0">
+                    <h2 class="font-bold text-lg">תיק ${room.id}: ${room.title}</h2>
+                    <button onclick="showView('view-map')" class="text-blue-200 hover:text-white text-sm font-semibold flex items-center gap-1">חזור למפה <span>↩</span></button>
+                </header>
+
+                <div class="bg-white border-b-2 border-secondary z-40 max-h-[35vh] flex flex-col shadow-sm">
+                    <div class="bg-amber-50 text-amber-800 text-xs font-bold px-4 py-2 flex justify-between">
+                        <span>📚 תיק מידע לבורר</span><span class="bg-amber-200 px-1 rounded">גלול מטה</span>
+                    </div>
+                    <div class="overflow-y-auto p-4 leading-relaxed">${room.info}</div>
+                </div>
+
+                <main class="flex-grow overflow-y-auto p-4 pb-12 bg-slate-200">
+                    <div class="bg-white p-5 rounded-xl border border-slate-300 shadow-md mb-6 relative">
+                        <div class="absolute -top-3 right-4 bg-primary text-white text-xs font-bold px-3 py-1 rounded-full shadow">זירת הסכסוך</div>
+                        <p class="text-sm text-slate-700 leading-relaxed italic border-r-4 border-slate-300 pr-3 mt-2">${room.scenario}</p>
+                    </div>
+
+                    <div class="space-y-6">
+                        <!-- Q1 -->
+                        <div id="cont-q1" class="lock-container bg-white p-5 rounded-xl border ${prog.q1.done ? (prog.q1.passed?'border-success bg-green-50':'border-error bg-red-50') : 'border-slate-300'} shadow-sm relative">
+                            <div class="flex justify-between items-center mb-3">
+                                <h4 class="font-bold text-slate-800 text-sm">הכרעה 1: זיהוי</h4>
+                                <span class="text-xs font-bold px-2 py-1 rounded ${prog.q1.done ? (prog.q1.passed?'text-success':'text-error bg-red-100') : 'bg-slate-100 text-slate-500'}" id="att-q1">${q1AttemptsText}</span>
+                            </div>
+                            <p class="text-sm text-slate-600 mb-4">${isF?'כבוררת עליך':'כבורר עליך'} לזהות: ${room.q1.text}</p>
+                            <div class="space-y-2 mb-4 text-sm">${q1OptionsHTML}</div>
+                            ${!prog.q1.done ? `
+                                <div class="flex gap-2">
+                                    <button onclick="checkQ(1)" id="btn-q1" class="flex-grow bg-primary text-white font-medium py-2 rounded hover:bg-blue-800 transition">הכרע</button>
+                                    <button onclick="document.getElementById('hint-q1').classList.remove('hidden')" id="btn-hint-q1" class="bg-slate-200 text-slate-700 font-medium py-2 px-4 rounded hover:bg-slate-300 hidden">רמז</button>
+                                </div>
+                                <p id="hint-q1" class="text-xs text-secondary mt-2 hidden italic">רמז: ${room.q1.hint}</p>
+                            ` : ''}
+                            <p id="msg-q1" class="text-sm mt-2 text-center hidden"></p>
+                        </div>
+
+                        <!-- Q2 -->
+                        <div id="cont-q2" class="lock-container ${prog.q1.done || prog.q2.done ? '' : 'disabled'} bg-white p-5 rounded-xl border ${prog.q2.done ? (prog.q2.passed?'border-success bg-green-50':'border-error bg-red-50') : 'border-slate-300'} shadow-sm">
+                            <div class="flex justify-between items-center mb-3">
+                                <h4 class="font-bold text-slate-800 text-sm">הכרעה 2: ראיות</h4>
+                                <span class="text-xs font-bold px-2 py-1 rounded ${prog.q2.done ? (prog.q2.passed?'text-success':'text-error bg-red-100') : 'bg-slate-100 text-slate-500'}" id="att-q2">${q2AttemptsText}</span>
+                            </div>
+                            <p class="text-sm text-slate-600 mb-4">${room.q2.text}</p>
+                            <textarea id="inp-q2" rows="2" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-secondary outline-none mb-4 resize-none" placeholder="הדבק/י כאן..." ${prog.q2.done ? 'disabled' : ''}></textarea>
+                            ${!prog.q2.done ? `
+                                <div class="flex gap-2">
+                                    <button onclick="checkQ(2)" id="btn-q2" class="flex-grow bg-primary text-white font-medium py-2 rounded hover:bg-blue-800 transition">הכרע</button>
+                                    <button onclick="document.getElementById('hint-q2').classList.remove('hidden')" id="btn-hint-q2" class="bg-slate-200 text-slate-700 font-medium py-2 px-4 rounded hover:bg-slate-300 hidden">רמז</button>
+                                </div>
+                                <p id="hint-q2" class="text-xs text-secondary mt-2 hidden italic">רמז: ${room.q2.hint}</p>
+                            ` : ''}
+                            <p id="msg-q2" class="text-sm mt-2 text-center hidden"></p>
+                        </div>
+
+                        <!-- Q3 -->
+                        <div id="cont-q3" class="lock-container ${prog.q2.done || prog.q3.done ? '' : 'disabled'} bg-white p-5 rounded-xl border ${prog.q3.done ? (prog.q3.passed?'border-success bg-green-50':'border-error bg-red-50') : 'border-slate-300'} shadow-sm">
+                            <div class="flex justify-between items-center mb-3">
+                                <h4 class="font-bold text-slate-800 text-sm">הכרעה 3: ידע משפטי</h4>
+                                <span class="text-xs font-bold px-2 py-1 rounded ${prog.q3.done ? (prog.q3.passed?'text-success':'text-error bg-red-100') : 'bg-slate-100 text-slate-500'}" id="att-q3">${q3AttemptsText}</span>
+                            </div>
+                            <p class="text-sm text-slate-600 mb-4">${room.q3.text}</p>
+                            <input type="text" id="inp-q3" class="w-full border border-slate-300 rounded p-2 text-sm focus:border-secondary outline-none mb-4" placeholder="מושג..." ${prog.q3.done ? 'disabled' : ''}>
+                            ${!prog.q3.done ? `
+                                <div class="flex gap-2">
+                                    <button onclick="checkQ(3)" id="btn-q3" class="flex-grow bg-secondary hover:bg-amber-500 text-white font-bold py-3 rounded transition">חתום על פסק הבוררות</button>
+                                    <button onclick="document.getElementById('hint-q3').classList.remove('hidden')" id="btn-hint-q3" class="bg-slate-200 text-slate-700 font-medium py-3 px-4 rounded hover:bg-slate-300 hidden">רמז</button>
+                                </div>
+                                <p id="hint-q3" class="text-xs text-secondary mt-2 hidden italic">רמז: ${room.q3.hint}</p>
+                            ` : ''}
+                            <p id="msg-q3" class="text-sm mt-2 text-center hidden"></p>
+                        </div>
+                    </div>
+                </main>
+            `;
+            document.getElementById('view-room').innerHTML = html;
+            showView('view-room');
+        }
+
+        // --- VALIDATION LOGIC ---
+        function setMsg(qId, text, type) {
+            const el = document.getElementById(`msg-q${qId}`);
+            el.innerHTML = text;
+            el.className = `text-sm mt-3 text-center p-2 rounded ${type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`;
+        }
+
+        function endQ(qId, passed, nextId) {
+            const rId = state.currentRoom;
+            state.progress[rId][`q${qId}`].passed = passed;
+            state.progress[rId][`q${qId}`].done = true;
+            
+            document.getElementById(`btn-q${qId}`).style.display = 'none';
+            if(document.getElementById(`btn-hint-q${qId}`)) document.getElementById(`btn-hint-q${qId}`).style.display = 'none';
+            
+            const cont = document.getElementById(`cont-q${qId}`);
+            cont.querySelectorAll('input, textarea').forEach(i => i.disabled = true);
+            cont.classList.add(passed ? 'border-success' : 'border-error', passed ? 'bg-green-50' : 'bg-red-50');
+            
+            const attEl = document.getElementById(`att-q${qId}`);
+            attEl.textContent = passed ? '✓ הושלם' : 'ננעל';
+            attEl.className = `text-xs font-bold px-2 py-1 rounded ${passed ? 'text-success' : 'text-error bg-red-100'}`;
+
+            if(nextId) {
+                const nCont = document.getElementById(`cont-q${nextId}`);
+                nCont.classList.remove('disabled');
+                setTimeout(() => nCont.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500);
+            } else {
+                completeRoom();
+            }
+        }
+
+        function getNormalized(str) {
+            // Remove everything except Hebrew characters
+            return str.replace(/[^\u0590-\u05FF]/g, '');
+        }
+
+        function checkQ(qNum) {
+            const rId = state.currentRoom;
+            const prog = state.progress[rId];
+            const qState = prog[`q${qNum}`];
+            const roomData = roomsData.find(r => r.id === rId);
+            const qData = roomData[`q${qNum}`];
+
+            if(qState.done) return;
+
+            let passed = false;
+            let valError = false;
+
+            if (qNum === 1) {
+                const sel = document.querySelector('input[name="q1"]:checked');
+                if(!sel) { setMsg(1, 'נא לבחור תשובה', 'error'); return; }
+                if(parseInt(sel.value) === qData.correct) passed = true;
+            } 
+            else if (qNum === 2) {
+                const val = document.getElementById('inp-q2').value;
+                if(val.trim() === '') { setMsg(2, 'נא להדביק טקסט', 'error'); return; }
+                const userNorm = getNormalized(val);
+                const targetNorm = getNormalized(qData.target);
+                // Robust check: the target sub-string must be fully inside the user's input, or vice versa if they copied slightly less.
+                if(userNorm.includes(targetNorm) || (targetNorm.includes(userNorm) && userNorm.length > 10)) {
+                    passed = true;
+                }
+            }
+            else if (qNum === 3) {
+                const val = document.getElementById('inp-q3').value.replace(/\s+/g, ' ').trim();
+                if(val === '') { setMsg(3, 'נא להקליד מושג', 'error'); return; }
+                if(val === qData.target || val === 'סטטוס קוו' || val === 'הסדר סטטוס קוו' || val === 'הסדר הסטטוס קוו' || val === 'רב תרבותיות' || val === 'גישה רב תרבותית' || val === 'העדפה מתקנת') {
+                    if(rId === 2 && val.includes('סטטוס קוו')) passed = true;
+                    else if(rId === 5 && val.includes('רב תרבות')) passed = true;
+                    else if(val === qData.target) passed = true;
+                }
+            }
+
+            if(passed) {
+                setMsg(qNum, '✅ תשובה מדויקת!', 'success');
+                endQ(qNum, true, qNum < 3 ? qNum + 1 : null);
+            } else {
+                qState.attempts--;
+                document.getElementById(`btn-hint-q${qNum}`).classList.remove('hidden');
+                document.getElementById(`att-q${qNum}`).textContent = `${qState.attempts} נסיונות`;
+                
+                if(qState.attempts > 0) {
+                    setMsg(qNum, '❌ שגיאה, נסו שוב.', 'error');
+                } else {
+                    let ansText = qNum === 1 ? roomData.q1.options[qData.correct] : qData.target;
+                    setMsg(qNum, `❌ נגמרו הנסיונות. התשובה היא: ${ansText}. ממשיכים.`, 'error');
+                    endQ(qNum, false, qNum < 3 ? qNum + 1 : null);
+                }
+            }
+        }
+
+        function completeRoom() {
+            const rId = state.currentRoom;
+            const prog = state.progress[rId];
+            prog.completed = true;
+            
+            let score = 0;
+            if(prog.q1.passed) score++;
+            if(prog.q2.passed) score++;
+            if(prog.q3.passed) score++;
+            prog.score = score;
+
+            // Unlock next room
+            if(rId < 5) state.progress[rId + 1].locked = false;
+
+            setTimeout(() => {
+                renderMap();
+                showView('view-map');
+            }, 2000);
+        }
+
+        // --- CERTIFICATE ---
+        function generateCertificate() {
+            let totalScore = 0;
+            const list = document.getElementById('cert-stats');
+            list.innerHTML = '';
+            
+            roomsData.forEach(r => {
+                const prog = state.progress[r.id];
+                totalScore += prog.score;
+                const scoreColor = prog.score === 3 ? 'text-success' : (prog.score > 0 ? 'text-warning' : 'text-error');
+                list.innerHTML += `<li class="${scoreColor}">${r.title}: ${prog.score}/3</li>`;
+            });
+
+            const gradeText = document.getElementById('cert-final-grade');
+            if(totalScore === 15) {
+                gradeText.textContent = "הערכה: בורר עליון (הצטיינות יתרה!)";
+                gradeText.className = "font-bold text-xl text-success mt-2";
+            } else if (totalScore >= 10) {
+                gradeText.textContent = "הערכה: בורר מקצועי וטוב";
+                gradeText.className = "font-bold text-xl text-primary mt-2";
+            } else {
+                gradeText.textContent = "הערכה: נדרשת השתלמות נוספת בבוררות";
+                gradeText.className = "font-bold text-xl text-error mt-2";
+            }
+        }
+
+        // Intercept view switch to trigger cert generation
+        const originalShowView = showView;
+        showView = function(id) {
+            if(id === 'view-certificate') generateCertificate();
+            originalShowView(id);
+        };
+
+        function downloadCert() {
+            const node = document.getElementById('certificate-node');
+            html2canvas(node, { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `תעודת_בורר_${state.name}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>
